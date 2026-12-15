@@ -194,6 +194,12 @@ class Tyre:
 
     # checks if two tyres are the same
     def __eq__(self, other):
+        #Here tyres are same if the compound is the same.
+        # following function compare a tyre against a compound directly
+        if isinstance(other, Tyre):
+            return self.compound == other.compound
+        if isinstance(other, Compound):
+            return self.compound == other
         return False
 
     # assumes a lap has been completed on the tyre will reduce the grip and update the deg
