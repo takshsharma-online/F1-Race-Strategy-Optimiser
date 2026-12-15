@@ -1,7 +1,6 @@
 # F1-2026-assignment.py
-#
 # Numerical optimisation assignment that will simulate an F1 car and its tyre usage to help determine
-# the fastest strategy to win a race. We will model tyre degradation and its affect on lap time, along
+# the fastest strategy to win a race. We will model tyre degradation and its effect on lap time, along
 # with the reducing fuel load in a car to model how the tyres wear over time.
 
 # imports needed to make this script work
@@ -23,7 +22,7 @@ BASE_LAP_TIME = 90.0 # base laptime for all cars to begin
 PITSTOP_TIME = 24.0 # the amount of time it takes to complete a pit stop. includes pit entry, stop, and exit
 RACE_LAPS = 52 # the total number of laps in the race. We will use silverstone as the example here
 
-# constants that define the likely hood of two individuals having crossover
+# constants that define the likelihood of two individuals having crossover
 # performed and the probability that a child will be mutated. needed for the
 # DEAP library
 CXPB = 0.5
@@ -186,11 +185,12 @@ class Tyre:
     # switch point determines when the tyre stops losing grip linearly and then starts to fall off the
     # cliff
     def __init__(self, compound):
-        self.compound = 0
-        self.grip = 0
-        self.deg = 0
-        self.switch_point = 0
-        self.switch_deg = 0
+        # I am using the enum values here to act as an index into the tyre characteristic lists.
+        self.compound = compound
+        self.grip = INITIAL_GRIP[compound.value]
+        self.deg = INITIAL_DEG[compound.value]
+        self.switch_point = SWITCH_POINT[compound.value]
+        self.switch_deg = SWITCH_DEG[compound.value]
 
     # checks if two tyres are the same
     def __eq__(self, other):
