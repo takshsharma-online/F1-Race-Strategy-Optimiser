@@ -205,7 +205,19 @@ class Tyre:
     # assumes a lap has been completed on the tyre will reduce the grip and update the deg
     # accordingly. grip and wear will also be adjusted relative to the fuel effect
     def addLap(self, fuel, grip_loss_factor):
-        pass
+        effect = fuel_effect(fuel)
+
+        if self.grip > self.switch_point:
+            # linear phase: lose the deg scaled by the fuel effect.
+            self.grip -= self.deg * effect * grip_loss_factor
+        elif self.grip > 0.2:
+            # high wear phase: the deg is multiplied by the switch deg and fuel effect every lap so it compunds, then the grip is reduced by it.
+            self.deg = self.deg * self.switch_deg * effect
+            self.grip -= self.deg * grip_loss_factor
+
+        # following is a situation if the tyre has fallen off the cliff
+        if self.grip < 0.2: self.grip = 0.0
+
 
     # calculates the lap time of the current tyre given the current fuel load
     def calculateLapTime(self, fuel, lap_time_factor):
