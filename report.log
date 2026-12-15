@@ -1,0 +1,6 @@
+2026-12-15 23:30:49,001 - matplotlib.font_manager - WARNING - Matplotlib is building the font cache; this may take a moment.
+2026-12-15 23:30:57,400 - matplotlib.font_manager - INFO - Failed to extract font properties from /System/Library/PrivateFrameworks/FontServices.framework/Resources/Reserved/PingFangUI.ttc: FT_Open_Face (ft2font.cpp line 200) failed with error 0x02: unknown file format
+2026-12-15 23:30:57,480 - matplotlib.font_manager - INFO - Failed to extract font properties from /System/Library/Fonts/Apple Color Emoji.ttc: Non-scalable fonts are not supported
+2026-12-15 23:30:57,501 - matplotlib.font_manager - INFO - Failed to extract font properties from /System/Library/Fonts/LastResort.otf: tuple indices must be integers or slices, not str
+2026-12-15 23:30:57,533 - matplotlib.font_manager - INFO - Failed to extract font properties from /System/Library/Fonts/Supplemental/NISC18030.ttf: Non-scalable fonts are not supported
+2026-12-15 23:30:57,554 - matplotlib.font_manager - INFO - generated new fontManager

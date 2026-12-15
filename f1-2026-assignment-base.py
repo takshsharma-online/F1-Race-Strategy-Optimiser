@@ -259,35 +259,100 @@ class Car:
 
     # picks a tyre compound at random and changes it
     def changeCompound(self):
-        pass
+        stop = random.randrange(len(self.pitstop_tyres))
+        self.pitstop_tyres[stop] = Tyre(random.choice(list(Compound)))
 
     # picks a pit lap at random and increments or decrements it
     def changeLap(self):
-        pass
+        stop = random.randrange(len(self.pitstop_laps))
+        if random.random() < 0.5:
+            self.pitstop_laps[stop] += 1
+        else:
+            self.pitstop_laps[stop] -= 1
 
     # energy as required by simulated annealing. this will run the race simulation and
     # return the overall race time
     def energy(self):
-        pass
+        self.simulateRace()
+        return self.total_race_time
 
     # method that will determine if the current strategy is a valid strategy. The idea being is that
     # bad strategies that break the rules should be deliberatly badly marked so they are unfavouself.assertAlmostEqual(4625.8274, car.laptimes[0], delta=0.001)red
     # solutions
     def isValidStrategy(self):
-        pass
+        # if the car stops atleast once (assuming)
+        if len(self.pitstop_laps) < 1:
+            return False
+
+        # assuming that if one tyre wears out for every stop made by the driver.
+        if len(self.pitstop_laps) != len(self.pitstop_tyres):
+            return False
+
+        # atleast two diffrent compounds including the starting tyre.
+        compounds = {self.initial_tyre.compound}
+        for tyre in self.pitstop_tyres:
+            compounds.add(tyre.compound)
+        if len(compounds) < 2:
+            return False
+
+            # laps are counted from 0 in simulateRace so the first stop can't be on lap 0 and the
+            # last lap of the race is laps - 1, meaning the latest a stop can be is laps - 2
+        if self.pitstop_laps[0] < 1:
+                return False
+        if self.pitstop_laps[-1] > self.laps - 2:
+                return False
+
+        # pit laps must be strictly increasing
+        for i in range(1, len(self.pitstop_laps)):
+            if self.pitstop_laps[i] <= self.pitstop_laps[i - 1]:
+                return False
+        return True
 
     # defines a move as this has to be conservative we will either increment or decrement a
     # pit in lap or change a compound in a pit stop
     def move(self):
-        pass
+        if random.random() < 0.5:
+            self.changeCompound()
+        else:
+            self.changeLap()
 
     # method that will reset the car and strategy to its starting values for another simulation
     def reset(self):
-        pass
+        self.fuel = STARTING_FUEL
+        self.laptimes = []
+        self.total_race_time = 0.0
+        self.initial_tyre.reset()
+        for tyre in self.pitstop_tyres:
+            tyre.reset()
 
     # method that will simulate a race with the current car and strategy
     def simulateRace(self):
-        pass
+        self.reset()
+        current_tyre = self.initial_tyre
+
+        # following code penalises invalid strategies
+        if not self.isValidStrategy():
+            self.total_race_time = 10000.0
+
+        #standing start
+        self.total_race_time += 5.0
+
+        for lap in range(self.laps):
+            # lap time first, then wear the tyre and burn the fuel
+            lap_time = current_tyre.calculateLapTime(self.fuel, self.lap_time_factor)
+            current_tyre.addLap(self.fuel, self.grip_loss_factor)
+            self.fuel -= FUEL_PER_LAP
+
+            # pit at the end of this lap and fit the new tyre. the length check stops an
+            # invalid strategy with fewer tyres than stops from crashing
+            if lap in self.pitstop_laps:
+                lap_time += PITSTOP_TIME
+                stop = self.pitstop_laps.index(lap)
+                if stop < len(self.pitstop_tyres):
+                    current_tyre = self.pitstop_tyres[stop]
+
+            self.laptimes.append(lap_time)
+            self.total_race_time += lap_time
 
 # wrapper class around a strategy for annealing purposes
 class StrategyAnnealer(Annealer):
@@ -319,7 +384,7 @@ def evaluateStrategy(individual):
 
 # models the effect fuel will have depending on how much fuel is left in the tank. what this should do is produce a value in the range [0.88, 1.0] as removing fuel should not entirely remove tyre wear
 def fuel_effect(current_fuel):
-    pass
+    return current_fuel / (8.3333 * STARTING_FUEL) + 0.88
 
 # function that will generate the initial strategy for particle swarm optimisation
 # the car is needed to set the initial tyre and the number of stops needed
