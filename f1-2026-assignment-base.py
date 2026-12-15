@@ -1,0 +1,449 @@
+# F1-2026-assignment.py
+#
+# Numerical optimisation assignment that will simulate an F1 car and its tyre usage to help determine
+# the fastest strategy to win a race. We will model tyre degradation and its affect on lap time, along
+# with the reducing fuel load in a car to model how the tyres wear over time.
+
+# imports needed to make this script work
+import copy
+import random
+import unittest
+from enum import Enum
+
+import numpy as np
+import pyswarms as ps
+from deap import base, creator, tools
+from matplotlib import pyplot as plt
+from simanneal import Annealer
+
+# constants for the simulation
+STARTING_FUEL = 100.0 # starting fuel of all cars (Kg)
+FUEL_PER_LAP = 1.5 # fuel used per lap (Kg)
+BASE_LAP_TIME = 90.0 # base laptime for all cars to begin
+PITSTOP_TIME = 24.0 # the amount of time it takes to complete a pit stop. includes pit entry, stop, and exit
+RACE_LAPS = 52 # the total number of laps in the race. We will use silverstone as the example here
+
+# constants that define the likely hood of two individuals having crossover
+# performed and the probability that a child will be mutated. needed for the
+# DEAP library
+CXPB = 0.5
+MUTPB = 0.2
+
+# enumerator for the tyre compounds
+class Compound(Enum):
+    SOFT = 0
+    MEDIUM = 1
+    HARD = 2
+
+# constants that represent the characteristics of each tyre
+INITIAL_GRIP = [2.0, 1.7, 1.4]
+INITIAL_DEG = [0.04, 0.03, 0.02]
+SWITCH_POINT = [1.8, 1.3, 0.85]
+SWITCH_DEG = [1.2, 1.2, 1.2]
+
+class UnitTests (unittest.TestCase):
+    # will check that the tyre equality function is working
+    def testTyreEquality(self):
+        soft_tyre_1 = Tyre(Compound.SOFT)
+        soft_tyre_2 = Tyre(Compound.SOFT)
+        hard_tyre = Tyre(Compound.HARD)
+
+        # test that the comparison is working as intended
+        self.assertTrue(soft_tyre_1 == soft_tyre_2)
+        self.assertFalse(soft_tyre_1 == hard_tyre)
+
+    # will check that the tyre reset function is working
+    def testTyreReset(self):
+        # mess with the grip and deg of a tyre. reset it and check it works
+        tyre = Tyre(Compound.MEDIUM)
+        tyre.grip = 1.0
+        tyre.deg = 3.0
+        tyre.reset()
+        self.assertTrue(tyre.grip == INITIAL_GRIP[tyre.compound.value])
+        self.assertTrue(tyre.deg == INITIAL_DEG[tyre.compound.value])
+
+    # will check that the tyre grip degradation is working correctly for the soft tyre
+    def testSoftTyreDegradation(self):
+        # run a simulation of the soft tyre over the whole race distance and sample four values over the range to see that the tyre is degrading correctly
+        tyre = Tyre(Compound.SOFT)
+        values = testTyreGripDegradation(tyre, STARTING_FUEL, RACE_LAPS)
+        self.assertAlmostEqual(1.9600, values[0], delta=0.0001)
+        self.assertAlmostEqual(0.0000, values[18], delta=0.0001)
+        self.assertAlmostEqual(1.7136, values[6], delta=0.0001)
+        self.assertAlmostEqual(1.1829, values[12], delta=0.0001)
+
+    # will check that the tyre grip degradation is working correctly for the medium tyre
+    def testMediumTyreDegradation(self):
+        # run a simulation of the medium tyre over the whole race distance and sample four values over the range to see that the tyre is degrading correctly
+        tyre = Tyre(Compound.MEDIUM)
+        values = testTyreGripDegradation(tyre, STARTING_FUEL, RACE_LAPS)
+        self.assertAlmostEqual(1.6700, values[0], delta=0.0001)
+        self.assertAlmostEqual(0.0000, values[27], delta=0.0001)
+        self.assertAlmostEqual(1.4025, values[9], delta=0.0001)
+        self.assertAlmostEqual(1.0410, values[18], delta=0.0001)
+
+    # will check that the tyre grip degradation is working correctly for the hard tyre
+    def testHardTyreDegradation(self):
+        # run a simulation of the hard tyre over the whole race distance and sample four values over the range to see that the tyre is degrading correctly
+        tyre = Tyre(Compound.HARD)
+        values = testTyreGripDegradation(tyre, STARTING_FUEL, RACE_LAPS)
+        self.assertAlmostEqual(1.3800, values[0], delta=0.0001)
+        self.assertAlmostEqual(0.0000, values[42], delta=0.0001)
+        self.assertAlmostEqual(1.1038, values[14], delta=0.0001)
+        self.assertAlmostEqual(0.8346, values[28], delta=0.0001)
+
+    # will check that the laptime degradation is working correctly for the soft tyre
+    def testSoftLapTimeProgression(self):
+        # run a simulation of the soft tyre over the whole race distance and sample four times over the range to check for correctness
+        tyre = Tyre(Compound.SOFT)
+        values = testTyreLapDegradation(tyre, STARTING_FUEL, RACE_LAPS)
+        self.assertAlmostEqual(88.040, values[0], delta=0.001)
+        self.assertAlmostEqual(91.460, values[18], delta=0.001)
+        self.assertAlmostEqual(88.106, values[6], delta=0.001)
+        self.assertAlmostEqual(88.457, values[12], delta=0.001)
+
+    # will check that the laptime degradation is working correctly for the medium tyre
+    def testMediumLapTimeProgression(self):
+        # run a simulation of the medium tyre over the whole race distance and sample four times over the range to check for correctness
+        tyre = Tyre(Compound.MEDIUM)
+        values = testTyreLapDegradation(tyre, STARTING_FUEL, RACE_LAPS)
+        self.assertAlmostEqual(88.330, values[0], delta=0.001)
+        self.assertAlmostEqual(91.190, values[27], delta=0.001)
+        self.assertAlmostEqual(88.328, values[9], delta=0.001)
+        self.assertAlmostEqual(88.419, values[18], delta=0.001)
+
+    # will check that the laptime degradation is working correctly for the hard tyre
+    def testHardLapTimeProgression(self):
+        # run a simulation of the hard tyre over the whole race distance and sample four times over the range to check for correctness
+        tyre = Tyre(Compound.HARD)
+        values = testTyreLapDegradation(tyre, STARTING_FUEL, RACE_LAPS)
+        self.assertAlmostEqual(88.620, values[0], delta=0.001)
+        self.assertAlmostEqual(90.740, values[42], delta=0.001)
+        self.assertAlmostEqual(88.476, values[14], delta=0.001)
+        self.assertAlmostEqual(88.325, values[28], delta=0.001)
+
+    # will check to see if the strategy validation is working
+    def testIsValidStrategy(self):
+        # create a car with just an initial tyre and no stops. This should fail
+        car = Car(1.0, 1.0, Compound.MEDIUM, [], [], RACE_LAPS)
+        self.assertFalse(car.isValidStrategy())
+
+        # have more compounds than laps and vice versa. both should fail
+        car = Car(1.0, 1.0, Compound.MEDIUM, [Compound.SOFT, Compound.HARD], [22], RACE_LAPS)
+        self.assertFalse(car.isValidStrategy())
+        car = Car(1.0, 1.0, Compound.MEDIUM, [Compound.SOFT], [22, 44], RACE_LAPS)
+        self.assertFalse(car.isValidStrategy())
+
+        # have a strategy with one compound only. it should fail
+        car = Car(1.0, 1.0, Compound.SOFT, [Compound.SOFT], [22], RACE_LAPS)
+        self.assertFalse(car.isValidStrategy())
+
+        # strategies that have a 0 lap and more than the number of laps. both should fail
+        car = Car(1.0, 1.0, Compound.MEDIUM, [Compound.SOFT], [0], RACE_LAPS)
+        self.assertFalse(car.isValidStrategy())
+        car = Car(1.0, 1.0, Compound.MEDIUM, [Compound.SOFT], [RACE_LAPS], RACE_LAPS)
+        self.assertFalse(car.isValidStrategy())
+
+        # strategies must have the pit laps in increasing order. the first should fail the second should pass
+        car = Car(1.0, 1.0, Compound.MEDIUM, [Compound.SOFT, Compound.SOFT], [44, 22], RACE_LAPS)
+        self.assertFalse(car.isValidStrategy())
+        car = Car(1.0, 1.0, Compound.MEDIUM, [Compound.SOFT, Compound.SOFT], [22, 44], RACE_LAPS)
+        self.assertTrue(car.isValidStrategy())
+
+    # test to see if the reset functionality of the Car works correctly
+    def testResetCar(self):
+        # create a car, reduce the fuel and alter the grip level of all three tyres
+        car = Car(1.0, 1.0, Compound.MEDIUM, [Compound.SOFT, Compound.HARD], [22, 44], RACE_LAPS)
+        car.fuel = 30.0
+        car.initial_tyre.grip = 0.3
+        car.pitstop_tyres[0].grip = 0.5
+        car.pitstop_tyres[1].grip = 0.5
+
+        # reset the car. the starting fuel should be back to the initial, and all three tyres should appear like new
+        car.reset()
+        self.assertTrue(car.fuel == STARTING_FUEL)
+        self.assertTrue(car.initial_tyre == Compound.MEDIUM)
+        self.assertTrue(car.pitstop_tyres[0] == Compound.SOFT)
+        self.assertTrue(car.pitstop_tyres[1] == Compound.HARD)
+
+    # test to see if the race simulation works correctly
+    def testRaceSimulation(self):
+        # create a car, reduce the fuel and alter the grip level of all three tyres
+        car = Car(1.0, 1.0, Compound.MEDIUM, [Compound.SOFT, Compound.HARD], [22, 44], RACE_LAPS)
+        car.simulateRace()
+
+        # check that the overall race time and a sample of laps are ok
+        self.assertAlmostEqual(4625.8274, car.total_race_time, delta=0.001)
+        self.assertAlmostEqual(88.3000, car.laptimes[0], delta=0.001)
+        self.assertAlmostEqual(88.2980, car.laptimes[9], delta=0.001)
+        self.assertAlmostEqual(88.3889, car.laptimes[19], delta=0.001)
+        self.assertAlmostEqual(87.3589, car.laptimes[29], delta=0.001)
+        self.assertAlmostEqual(87.8923, car.laptimes[39], delta=0.001)
+        self.assertAlmostEqual(87.1797, car.laptimes[51], delta=0.001)
+
+class Tyre:
+    # creates a new tyre and assumes no laps have been put on it
+    # switch point determines when the tyre stops losing grip linearly and then starts to fall off the
+    # cliff
+    def __init__(self, compound):
+        self.compound = 0
+        self.grip = 0
+        self.deg = 0
+        self.switch_point = 0
+        self.switch_deg = 0
+
+    # checks if two tyres are the same
+    def __eq__(self, other):
+        return False
+
+    # assumes a lap has been completed on the tyre will reduce the grip and update the deg
+    # accordingly. grip and wear will also be adjusted relative to the fuel effect
+    def addLap(self, fuel, grip_loss_factor):
+        pass
+
+    # calculates the lap time of the current tyre given the current fuel load
+    def calculateLapTime(self, fuel, lap_time_factor):
+        return 0.0
+
+    # resets the tyre to its initial state
+    def reset(self):
+        pass
+
+# class that defines a car. This will also contain details of a strategy for this car as well
+class Car:
+    # constructor for the class, will take in a modifiers to determine how fast the car is,
+    # how easy it is on its tyres, and details of a strategy (start tyre, tyres for pitstops, and pitstop laps)
+    def __init__(self, lap_time_factor, grip_loss_factor, initial_tyre, pitstop_tyres, pitstop_laps, laps):
+        # set the starting fuel of the car to be the default starting value
+        self.fuel = 0
+        self.lap_time_factor = 0
+        self.grip_loss_factor = 0
+        self.initial_tyre = 0
+        self.pitstop_tyres = []
+        self.pitstop_laps = []
+        self.laps = 0
+        self.total_race_time = 0;
+
+    # picks a tyre compound at random and changes it
+    def changeCompound(self):
+        pass
+
+    # picks a pit lap at random and increments or decrements it
+    def changeLap(self):
+        pass
+
+    # energy as required by simulated annealing. this will run the race simulation and
+    # return the overall race time
+    def energy(self):
+        pass
+
+    # method that will determine if the current strategy is a valid strategy. The idea being is that
+    # bad strategies that break the rules should be deliberatly badly marked so they are unfavouself.assertAlmostEqual(4625.8274, car.laptimes[0], delta=0.001)red
+    # solutions
+    def isValidStrategy(self):
+        pass
+
+    # defines a move as this has to be conservative we will either increment or decrement a
+    # pit in lap or change a compound in a pit stop
+    def move(self):
+        pass
+
+    # method that will reset the car and strategy to its starting values for another simulation
+    def reset(self):
+        pass
+
+    # method that will simulate a race with the current car and strategy
+    def simulateRace(self):
+        pass
+
+# wrapper class around a strategy for annealing purposes
+class StrategyAnnealer(Annealer):
+    # constructor for the class
+    def __init__(self, state):
+        pass
+
+    # calls the move function of the Strategy
+    def move(self):
+        pass
+
+    # calls the energy function of the Strategy
+    def energy(self):
+        pass
+
+# container for the strategy class for doing Genetic Algorihtms
+class StrategyGA:
+    # constructor that will take in a car and will initialise a strategy for it
+    def __init__(self):
+        pass
+
+# function that will perform one point crossover to generate children
+def crossoverStrategy(ind1, ind2):
+    pass
+
+# function that will evaluate a strategy
+def evaluateStrategy(individual):
+    pass
+
+# models the effect fuel will have depending on how much fuel is left in the tank. what this should do is produce a value in the range [0.88, 1.0] as removing fuel should not entirely remove tyre wear
+def fuel_effect(current_fuel):
+    pass
+
+# function that will generate the initial strategy for particle swarm optimisation
+# the car is needed to set the initial tyre and the number of stops needed
+def generateInitialStrategies(num_particles, car):
+    pass
+
+# function that will run genetic algorithms to try and find the best strategy for the given scenario
+# NOTE: you will need to use the global keyword in your code here
+def geneticAlgorithmsStrategy(car):
+    pass
+
+# function that will run the genetic algorithms to try and find the best strategy for the provided scenarios
+def geneticStrategies(cars):
+    pass
+
+# function that will initialise a strategy for GA with the given start tyre
+# will also randomly generate pitstop numbers
+def initStrategyIndividual(ind_class):
+    pass
+
+# function that will mutate an individual
+def mutateStrategy(individual, indpb):
+    pass
+
+# objective function for particle swarm optimisation
+# NOTE: you will need to use the global keyword in your code here
+def objectiveStrategy(particles):
+    pass
+
+# helper function that will print out a neat degradation chart for all three tyres
+def printDegChart():
+    # run a sample degradation for each tyre for the whole race
+    soft_tyre = Tyre(Compound.SOFT)
+    medium_tyre = Tyre(Compound.MEDIUM)
+    hard_tyre = Tyre(Compound.HARD)
+    soft_values = testTyreGripDegradation(soft_tyre, STARTING_FUEL, RACE_LAPS)
+    medium_values = testTyreGripDegradation(medium_tyre, STARTING_FUEL, RACE_LAPS)
+    hard_values = testTyreGripDegradation(hard_tyre, STARTING_FUEL, RACE_LAPS)
+
+    # print out a neat formatted chart showing the degradation process of all three tyres
+    print('====', 'grip degradation', '====')
+    for i in range(RACE_LAPS):
+        print(i, f'{soft_values[i]:.4f}', f'{medium_values[i]:.4f}', f'{hard_values[i]:.4f}', sep='\t')
+
+# function that will print out the information of all of our simulated runs
+def printFinalStrategies(cars):
+    # go through each car in turn
+    print()
+    for i in range(len(cars)):
+        # print out the header and the race time for this strategy
+        print('==== Strategy ', i, '====')
+        print('Race time:', cars[i].total_race_time)
+
+        # print out the initial starting tyre
+        if cars[i].initial_tyre == Compound.SOFT:
+            print('Initial Tyre: Soft')
+        elif cars[i].initial_tyre == Compound.MEDIUM:
+            print('Initial Tyre: Medium')
+        elif cars[i].initial_tyre == Compound.HARD:
+            print('Initial Tyre: Hard')
+
+        # print out the pit stops and the tyres
+        for j in range(len(cars[i].pitstop_laps)):
+            print('Stop', j+1, 'Lap:', cars[i].pitstop_laps[j])
+            if cars[i].pitstop_tyres[j] == Compound.SOFT:
+                print('Change to Tyre: Soft')
+            elif cars[i].pitstop_tyres[j] == Compound.MEDIUM:
+                print('Change to Tyre: Medium')
+            elif cars[i].pitstop_tyres[j] == Compound.HARD:
+                print('Change to Tyre: Hard')
+
+# helper function that will print out a neat lap chart for all three tyres
+def printLapChart():
+    # run a sample degradation for each tyre for the whole race
+    soft_tyre = Tyre(Compound.SOFT)
+    medium_tyre = Tyre(Compound.MEDIUM)
+    hard_tyre = Tyre(Compound.HARD)
+    soft_values = testTyreLapDegradation(soft_tyre, STARTING_FUEL, RACE_LAPS)
+    medium_values = testTyreLapDegradation(medium_tyre, STARTING_FUEL, RACE_LAPS)
+    hard_values = testTyreLapDegradation(hard_tyre, STARTING_FUEL, RACE_LAPS)
+
+    # print out a neat formatted chart showing the degradation process of all three tyres
+    print('====', 'laptime progression', '====')
+    for i in range(RACE_LAPS):
+        print(i, f'{soft_values[i]:.3f}', f'{medium_values[i]:.3f}', f'{hard_values[i]:.3f}', sep='\t')
+
+# function that will run particle swarm optimisation in an attempt to find a solution
+def PSOStrategies(cars):
+    pass
+
+# function that performs a roulette wheel randomisation on the two given values and returns the chosen on
+def rouletteWheel(a, b):
+    pass
+
+# sets up a simulated annealing run with a given initial Strategy
+def simAnnealStrategy(cars):
+    pass
+
+# simulates the grip loss of a tyre for the set number of laps, fuel load. will
+# return a list of grip values for that tyre
+def testTyreGripDegradation(tyre, starting_fuel, laps):
+    # the list of grip values to return and the current fuel
+    grip_values = []
+    current_fuel = starting_fuel
+
+    # simulate the grip loss for every lap of the tyre and add the grip to the
+    # list of values
+    for i in range(laps):
+        tyre.addLap(current_fuel, 1.0);
+        current_fuel -= FUEL_PER_LAP
+        grip_values.append(tyre.grip)
+
+    # return the list
+    return grip_values
+
+# simulates the lap time of a tyre for a set number of laps, and fuel load, will
+# return a list of laptimes for the tyre
+def testTyreLapDegradation(tyre, starting_fuel, laps):
+    # the list of grip values to return and the current fuel
+    time_values = []
+    current_fuel = starting_fuel
+
+    # simulate the grip loss for every lap of the tyre and add the grip to the
+    # list of values
+    for i in range(laps):
+        tyre.addLap(current_fuel, 1.0);
+        time_values.append(tyre.calculateLapTime(current_fuel, 1.0))
+        current_fuel -= FUEL_PER_LAP
+
+    # return the list
+    return time_values
+
+# the below code should only run it this script has been called directly
+if __name__ == '__main__':
+    printDegChart()
+    printLapChart()
+    unittest.main()
+
+    # define three cars that will do a one stop starting with each compound
+    #test_car_1 = Car(1.0, 1.0, Compound.SOFT, [Compound.MEDIUM], [20], RACE_LAPS)
+    #test_car_2 = Car(1.0, 1.0, Compound.MEDIUM, [Compound.SOFT], [20], RACE_LAPS)
+    #test_car_3 = Car(1.0, 1.0, Compound.HARD, [Compound.SOFT], [20], RACE_LAPS)
+
+    # define two  cars that will do a two stop strategy
+    #test_car_4 = Car(1.0, 1.0, Compound.SOFT, [Compound.MEDIUM, Compound.SOFT], [20, 40], RACE_LAPS)
+    #test_car_5 = Car(1.0, 1.0, Compound.MEDIUM, [Compound.SOFT, Compound.SOFT], [20, 40], RACE_LAPS)
+    #test_car_6 = Car(1.0, 1.0, Compound.HARD, [Compound.SOFT, Compound.SOFT], [20, 40], RACE_LAPS)
+
+    # run all three optimisation methods on all six cars
+    #simanneal_results = simAnnealStrategy([test_car_1, test_car_2, test_car_3, test_car_4, test_car_5, test_car_6])
+    #genetic_results = geneticStrategies([test_car_1, test_car_2, test_car_3, test_car_4, test_car_5, test_car_6])
+    #pso_results = PSOStrategies([test_car_1, test_car_2, test_car_3, test_car_4, test_car_5, test_car_6])
+
+    # print out the strategies
+    #print('======== Annealed Strategies ========')
+    #printFinalStrategies(simanneal_results)
+    #print('======== Evolved Strategies ========')
+    #printFinalStrategies(genetic_results)
+    #print('======== Swarm Strategies ========')
+    #printFinalStrategies(pso_results)
