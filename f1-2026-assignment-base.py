@@ -244,14 +244,18 @@ class Car:
     # how easy it is on its tyres, and details of a strategy (start tyre, tyres for pitstops, and pitstop laps)
     def __init__(self, lap_time_factor, grip_loss_factor, initial_tyre, pitstop_tyres, pitstop_laps, laps):
         # set the starting fuel of the car to be the default starting value
-        self.fuel = 0
-        self.lap_time_factor = 0
-        self.grip_loss_factor = 0
-        self.initial_tyre = 0
-        self.pitstop_tyres = []
-        self.pitstop_laps = []
-        self.laps = 0
-        self.total_race_time = 0;
+        self.fuel = STARTING_FUEL
+        self.lap_time_factor = lap_time_factor
+        self.grip_loss_factor = grip_loss_factor
+
+        # the following store tyre objects rather than compounds so the wear on each set can be tracked
+
+        self.initial_tyre = Tyre(initial_tyre)
+        self.pitstop_tyres = [Tyre(compound) for compound in pitstop_tyres]
+        self.pitstop_laps =  list(pitstop_laps)
+        self.laps = laps
+        self.total_race_time = 0.0
+        self.laptimes = []
 
     # picks a tyre compound at random and changes it
     def changeCompound(self):
