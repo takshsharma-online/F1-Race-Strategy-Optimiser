@@ -221,11 +221,22 @@ class Tyre:
 
     # calculates the lap time of the current tyre given the current fuel load
     def calculateLapTime(self, fuel, lap_time_factor):
-        return 0.0
+        lap_time = BASE_LAP_TIME * lap_time_factor
+
+        # grip may help the car to get faster, a dead tyre adds 2 seconds.
+        if self.grip > 0.2:
+            lap_time -= self.grip
+        else:
+            lap_time += 2.0
+
+        # 0 seconds gained at 100kgs of fuel, 2 seconds gained at 0kg
+        lap_time -= 2.0 * (STARTING_FUEL - fuel) / STARTING_FUEL
+        return lap_time
 
     # resets the tyre to its initial state
     def reset(self):
-        pass
+        self.grip = INITIAL_GRIP[self.compound.value]
+        self.deg = INITIAL_DEG[self.compound.value]
 
 # class that defines a car. This will also contain details of a strategy for this car as well
 class Car:
