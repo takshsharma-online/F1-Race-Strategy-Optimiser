@@ -614,7 +614,9 @@ def PSOStrategies(cars):
 
 # function that performs a roulette wheel randomisation on the two given values and returns the chosen on
 def rouletteWheel(a, b):
-    pass
+    if random.random() < 0.5:
+        return a
+    return b
 
 # sets up a simulated annealing run with a given initial Strategy
 def simAnnealStrategy(cars):
