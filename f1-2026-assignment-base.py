@@ -716,27 +716,27 @@ def testTyreLapDegradation(tyre, starting_fuel, laps):
 if __name__ == '__main__':
     printDegChart()
     printLapChart()
-    unittest.main()
+    unittest.main(exit=False) #    # exit=False so the optimisers below still run after the tests
 
     # define three cars that will do a one stop starting with each compound
-    #test_car_1 = Car(1.0, 1.0, Compound.SOFT, [Compound.MEDIUM], [20], RACE_LAPS)
-    #test_car_2 = Car(1.0, 1.0, Compound.MEDIUM, [Compound.SOFT], [20], RACE_LAPS)
-    #test_car_3 = Car(1.0, 1.0, Compound.HARD, [Compound.SOFT], [20], RACE_LAPS)
+    test_car_1 = Car(1.0, 1.0, Compound.SOFT, [Compound.MEDIUM], [20], RACE_LAPS)
+    test_car_2 = Car(1.0, 1.0, Compound.MEDIUM, [Compound.SOFT], [20], RACE_LAPS)
+    test_car_3 = Car(1.0, 1.0, Compound.HARD, [Compound.SOFT], [20], RACE_LAPS)
 
     # define two  cars that will do a two stop strategy
-    #test_car_4 = Car(1.0, 1.0, Compound.SOFT, [Compound.MEDIUM, Compound.SOFT], [20, 40], RACE_LAPS)
-    #test_car_5 = Car(1.0, 1.0, Compound.MEDIUM, [Compound.SOFT, Compound.SOFT], [20, 40], RACE_LAPS)
-    #test_car_6 = Car(1.0, 1.0, Compound.HARD, [Compound.SOFT, Compound.SOFT], [20, 40], RACE_LAPS)
+    test_car_4 = Car(1.0, 1.0, Compound.SOFT, [Compound.MEDIUM, Compound.SOFT], [20, 40], RACE_LAPS)
+    test_car_5 = Car(1.0, 1.0, Compound.MEDIUM, [Compound.SOFT, Compound.SOFT], [20, 40], RACE_LAPS)
+    test_car_6 = Car(1.0, 1.0, Compound.HARD, [Compound.SOFT, Compound.SOFT], [20, 40], RACE_LAPS)
 
     # run all three optimisation methods on all six cars
-    #simanneal_results = simAnnealStrategy([test_car_1, test_car_2, test_car_3, test_car_4, test_car_5, test_car_6])
-    #genetic_results = geneticStrategies([test_car_1, test_car_2, test_car_3, test_car_4, test_car_5, test_car_6])
-    #pso_results = PSOStrategies([test_car_1, test_car_2, test_car_3, test_car_4, test_car_5, test_car_6])
+    simanneal_results = simAnnealStrategy([test_car_1, test_car_2, test_car_3, test_car_4, test_car_5, test_car_6])
+    genetic_results = geneticStrategies([test_car_1, test_car_2, test_car_3, test_car_4, test_car_5, test_car_6])
+    pso_results = PSOStrategies([test_car_1, test_car_2, test_car_3, test_car_4, test_car_5, test_car_6])
 
     # print out the strategies
-    #print('======== Annealed Strategies ========')
-    #printFinalStrategies(simanneal_results)
-    #print('======== Evolved Strategies ========')
-    #printFinalStrategies(genetic_results)
-    #print('======== Swarm Strategies ========')
-    #printFinalStrategies(pso_results)
+    print('======== Annealed Strategies ========')
+    printFinalStrategies(simanneal_results)
+    print('======== Evolved Strategies ========')
+    printFinalStrategies(genetic_results)
+    print('======== Swarm Strategies ========')
+    printFinalStrategies(pso_results)
