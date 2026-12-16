@@ -524,7 +524,32 @@ def mutateStrategy(individual, indpb):
 # objective function for particle swarm optimisation
 # NOTE: you will need to use the global keyword in your code here
 def objectiveStrategy(particles):
-    pass
+    global pso_car
+    num_stops = len(pso_car.pitstop_laps)
+    costs = np.zeros(particles.shape[0])
+
+    for p in range(particles.shape[0]):
+        tyres = []
+        laps = []
+        for i in range(num_stops):
+            # thirds for tyres, one segment per lap for laps. min() handles a value of exactly 1.0
+            tyres.append(Compound(min(int(particles[p, i] * 3), 2)))
+            laps.append(
+                min(int(particles[p, num_stops + i] * pso_car.laps), pso_car.laps - 1)
+            )
+
+        car = Car(
+            pso_car.lap_time_factor,
+            pso_car.grip_loss_factor,
+            pso_car.initial_tyre.compound,
+            tyres,
+            laps,
+            pso_car.laps
+        )
+        car.simulateRace()
+        costs[p] = car.total_race_time
+
+    return costs
 
 # helper function that will print out a neat degradation chart for all three tyres
 def printDegChart():
