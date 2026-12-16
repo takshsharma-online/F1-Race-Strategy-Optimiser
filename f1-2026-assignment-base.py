@@ -391,11 +391,25 @@ class StrategyGA(Car):
 
 # function that will perform one point crossover to generate children
 def crossoverStrategy(ind1, ind2):
-    pass
+    # copy the parents' strategies before overwriting them
+    tyres1 = [tyre.compound for tyre in ind1.pitstop_tyres]
+    tyres2 = [tyre.compound for tyre in ind2.pitstop_tyres]
+    laps1 = list(ind1.pitstop_laps)
+    laps2 = list(ind2.pitstop_laps)
+
+    # each child takes each stop's tyre and lap from one of the parents using the roulette wheel
+    for child in (ind1, ind2):
+        child.pitstop_tyres = [Tyre(rouletteWheel(tyres1[i], tyres2[i])) for i in
+            range(len(tyres1))]
+        child.pitstop_laps = [rouletteWheel(laps1[i], laps2[i]) for i in
+            range(len(laps1))]
+
+    return ind1, ind2
 
 # function that will evaluate a strategy
 def evaluateStrategy(individual):
-    pass
+    individual.simulateRace()
+    return (individual.total_race_time,)
 
 # models the effect fuel will have depending on how much fuel is left in the tank. what this should do is produce a value in the range [0.88, 1.0] as removing fuel should not entirely remove tyre wear
 def fuel_effect(current_fuel):
