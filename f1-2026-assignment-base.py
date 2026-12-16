@@ -439,7 +439,54 @@ def generateInitialStrategies(num_particles, car):
 # function that will run genetic algorithms to try and find the best strategy for the given scenario
 # NOTE: you will need to use the global keyword in your code here
 def geneticAlgorithmsStrategy(car):
-    pass
+    global ga_car
+    ga_car = car
+
+    toolbox = base.Toolbox()
+    toolbox.register('individual', initStrategyIndividual, creator.Individual)
+    toolbox.register('population', tools.initRepeat, list, toolbox.individual)
+    toolbox.register('evaluate', evaluateStrategy)
+    toolbox.register('mate', crossoverStrategy)
+    toolbox.register('mutate', mutateStrategy, indpb=0.2)
+    toolbox.register('select', tools.selTournament, tournsize=3)
+
+    # first gen
+    population = toolbox.population(n=100)
+    for individual in population:
+        individual.fitness.values = toolbox.evaluate(individual)
+
+    # keeps trac of the best strategy found
+    best = tools.HallOfFame(1)
+    best.update(population)
+
+    for generation in range(100):
+        # select and clone the next generation
+        offspring = list(map(toolbox.clone, toolbox.select(population, len(population))))
+
+        # crossover
+        for child1, child2 in zip(offspring[::2], offspring[1::2]):
+            if random.random() < CXPB:
+                toolbox.mate(child1, child2)
+                del child1.fitness.values
+                del child2.fitness.values
+
+        # mutation
+        for mutant in offspring:
+            if random.random() < MUTPB:
+                toolbox.mutate(mutant)
+                del mutant.fitness.values
+
+        # evaluate the children that changed
+        for individual in offspring:
+            if not individual.fitness.valid:
+                individual.fitness.values = toolbox.evaluate(individual)
+
+        population[:] = offspring
+        best.update(population)
+
+    # run the best strategy again so its lap times are stored
+    best[0].simulateRace()
+    return best[0]
 
 # function that will run the genetic algorithms to try and find the best strategy for the provided scenarios
 def geneticStrategies(cars):
