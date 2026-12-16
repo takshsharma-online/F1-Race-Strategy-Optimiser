@@ -358,21 +358,36 @@ class Car:
 class StrategyAnnealer(Annealer):
     # constructor for the class
     def __init__(self, state):
-        pass
+        super().__init__(state)
 
     # calls the move function of the Strategy
     def move(self):
-        pass
+        self.state.move()
 
     # calls the energy function of the Strategy
     def energy(self):
-        pass
+        return self.state.energy()
+#Following two are global variables.
+ga_car = None
+pso_car = None
 
 # container for the strategy class for doing Genetic Algorihtms
-class StrategyGA:
+class StrategyGA(Car):
     # constructor that will take in a car and will initialise a strategy for it
     def __init__(self):
-        pass
+        num_stops = len(ga_car.pitstop_laps)
+        start = ga_car.initial_tyre.compound
+
+        #here, random tyres, if they dont give at least two compounds
+        tyres = [random.choice(list(Compound)) for i in range(num_stops)]
+        while all(tyre == start for tyre in tyres):
+            tyres = [random.choice(list(Compound)) for i in range(num_stops)]
+
+        #random distinct pit laps in order
+        laps = sorted(random.sample(range(1,ga_car.laps -1), num_stops))
+
+        super().__init__(ga_car.lap_time_factor, ga_car.grip_loss_factor, start, tyres, laps, ga_car.laps)
+
 
 # function that will perform one point crossover to generate children
 def crossoverStrategy(ind1, ind2):
