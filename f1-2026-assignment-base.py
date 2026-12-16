@@ -490,16 +490,36 @@ def geneticAlgorithmsStrategy(car):
 
 # function that will run the genetic algorithms to try and find the best strategy for the provided scenarios
 def geneticStrategies(cars):
-    pass
+    # create the fitness and individual classes once
+    if not hasattr(creator, 'FitnessMin'):
+        creator.create('FitnessMin', base.Fitness, weights=(-1.0,))
+    if not hasattr(creator, 'Individual'):
+        creator.create('Individual', StrategyGA, fitness=creator.FitnessMin)
 
-# function that will initialise a strategy for GA with the given start tyre
-# will also randomly generate pitstop numbers
+    return [geneticAlgorithmsStrategy(car) for car in cars]
+
+    # function that will initialise a strategy for GA with the given start tyre
+    # will also randomly generate pitstop numbers
+
+
 def initStrategyIndividual(ind_class):
-    pass
+    return ind_class()
 
-# function that will mutate an individual
+    # function that will mutate an individual
+
+
 def mutateStrategy(individual, indpb):
-    pass
+    # tyres get a random compound
+    for i in range(len(individual.pitstop_tyres)):
+        if random.random() < indpb:
+            individual.pitstop_tyres[i] = Tyre(random.choice(list(Compound)))
+
+    # laps get incremented or decremented
+    for i in range(len(individual.pitstop_laps)):
+        if random.random() < indpb:
+            individual.pitstop_laps[i] += random.choice([-1, 1])
+
+    return (individual,)
 
 # objective function for particle swarm optimisation
 # NOTE: you will need to use the global keyword in your code here
