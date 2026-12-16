@@ -418,7 +418,23 @@ def fuel_effect(current_fuel):
 # function that will generate the initial strategy for particle swarm optimisation
 # the car is needed to set the initial tyre and the number of stops needed
 def generateInitialStrategies(num_particles, car):
-    pass
+    num_stops = len(car.pitstop_laps)
+    start = car.initial_tyre.compound
+    particles = np.zeros((num_particles, 2 * num_stops))
+
+    for p in range(num_particles):
+        # random valid strategy, the same way as StrategyGA
+        tyres = [random.choice(list(Compound)) for i in range(num_stops)]
+        while all(tyre == start for tyre in tyres):
+            tyres = [random.choice(list(Compound)) for i in range(num_stops)]
+        laps = sorted(random.sample(range(1, car.laps - 1), num_stops))
+
+        # put each value in the middle of its third (tyres) or lap segment (laps)
+        for i in range(num_stops):
+            particles[p, i] = (tyres[i].value + 0.5) / 3
+            particles[p, num_stops + i] = (laps[i] + 0.5) / car.laps
+
+    return particles
 
 # function that will run genetic algorithms to try and find the best strategy for the given scenario
 # NOTE: you will need to use the global keyword in your code here
