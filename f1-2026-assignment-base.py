@@ -662,7 +662,21 @@ def rouletteWheel(a, b):
 
 # sets up a simulated annealing run with a given initial Strategy
 def simAnnealStrategy(cars):
-    pass
+    results = []
+
+    for car in cars:
+        # copy so the starting car isn't changed
+        annealer = StrategyAnnealer(copy.deepcopy(car))
+        annealer.Tmax = 50.0
+        annealer.Tmin = 0.05
+        annealer.steps = 20000
+        annealer.updates = 0
+
+        best_state, best_energy = annealer.anneal()
+        best_state.simulateRace()
+        results.append(best_state)
+
+    return results
 
 # simulates the grip loss of a tyre for the set number of laps, fuel load. will
 # return a list of grip values for that tyre
