@@ -610,7 +610,49 @@ def printLapChart():
 
 # function that will run particle swarm optimisation in an attempt to find a solution
 def PSOStrategies(cars):
-    pass
+        global pso_car
+        results = []
+
+        for car in cars:
+            pso_car = car
+            num_stops = len(car.pitstop_laps)
+
+            # one dimension per pit tyre and one per pit lap, all between 0 and 1
+            dimensions = 2 * num_stops
+            bounds = (np.zeros(dimensions), np.ones(dimensions))
+            options = {'c1': 1.5, 'c2': 1.5, 'w': 0.7}
+
+            optimiser = ps.single.GlobalBestPSO(
+                n_particles=50,
+                dimensions=dimensions,
+                options=options,
+                bounds=bounds,
+                init_pos=generateInitialStrategies(50, car)
+            )
+            best_cost, best_position = optimiser.optimize(
+                objectiveStrategy,
+                iters=200,
+                verbose=False
+            )
+
+            # turn the best particle back into a car
+            tyres = [Compound(min(int(best_position[i] * 3), 2)) for i in
+                range(num_stops)]
+            laps = [min(int(best_position[num_stops + i] * car.laps), car.laps - 1) for
+                i in range(num_stops)]
+            best_car = Car(
+                car.lap_time_factor,
+                car.grip_loss_factor,
+                car.initial_tyre.compound,
+                tyres,
+                laps,
+                car.laps
+            )
+            best_car.simulateRace()
+            results.append(best_car)
+
+        return results
+
 
 # function that performs a roulette wheel randomisation on the two given values and returns the chosen on
 def rouletteWheel(a, b):
