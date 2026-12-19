@@ -28,3 +28,8 @@
 - Added simulated annealing for all strategies
 - Ran the main method. everything is working fine.
 
+***19th December 2026***
+- Completed Documentation
+- Fixed typos within the code.
+- Project ready for submission.
+
